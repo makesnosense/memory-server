@@ -1,0 +1,43 @@
+services:
+  basic-memory:
+    image: ghcr.io/basicmachines-co/basic-memory:1.1.0
+    restart: unless-stopped
+    networks: [caddy-and-basic-memory]
+    # we do not know address of bm in caddy-and-basic-memory network beforehand, so we listen on all interfaces
+    command: ["basic-memory", "mcp", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+    ## this is basic memory config
+      BASIC_MEMORY_CONFIG_DIR: /app/.basic-memory
+      BASIC_MEMORY_NO_PROMOS: "1"
+    volumes:
+      # the notes, as plain markdown files
+      - ./knowledge:/app/data
+      # search index, config and downloaded embedding model
+      - basic-memory-state:/app/.basic-memory
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on: [basic-memory]
+    networks: [caddy-and-basic-memory]
+    ports:
+      - "443:443"
+    environment:
+      MEMORY_SERVER_HOST: ${MEMORY_SERVER_HOST:?Set MEMORY_SERVER_HOST}
+      MEMORY_SERVER_TOKEN: ${MEMORY_SERVER_TOKEN:?Set MEMORY_SERVER_TOKEN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # certificates live here, so they survive container restarts
+      - caddy-data:/data
+      - caddy-config:/config
+
+networks:
+  # connects caddy to basic-memory, which caddy finds by its service name
+  caddy-and-basic-memory:
+
+volumes:
+  basic-memory-state:
+  caddy-data:
+  caddy-config:

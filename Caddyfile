@@ -1,0 +1,14 @@
+{
+	# we use only 443 TLS-ALPN challenge 
+	cert_issuer acme {
+		disable_http_challenge
+	}
+}
+
+{$MEMORY_SERVER_HOST} {
+	# every request without the needed token stops here
+	@missingToken not header Authorization "Bearer {$MEMORY_SERVER_TOKEN}"
+	respond @missingToken 401
+
+	reverse_proxy basic-memory:8000
+}
